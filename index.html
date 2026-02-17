@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Expense & Savings Tracker</title>
+<style>
+body { font-family: Arial; background:#f2f2f2; text-align:center; }
+form { background:white; padding:20px; width:300px; margin:20px auto; border-radius:10px; box-shadow:0 0 10px gray; }
+input, button, select { width:90%; padding:8px; margin:5px; }
+button { background:green; color:white; border:none; cursor:pointer; }
+table { margin:auto; border-collapse:collapse; width:95%; }
+th, td { border:1px solid black; padding:8px; text-align:center; }
+</style>
+</head>
+<body>
+
+<h1>Daily Expense & Savings Tracker</h1>
+
+<button onclick="clearAllData()">Clear All Data</button>
+
+<h2>Add Expense</h2>
+<form id="expenseForm" onsubmit="return false;">
+<input type="date" id="edate" required><br>
+<input type="text" id="ereason" placeholder="Reason" required><br>
+<input type="number" id="eamount" placeholder="Amount" required><br>
+<button type="button" onclick="addExpense()">Add Expense</button>
+</form>
+
+<h2>Add Savings</h2>
+<form id="savingForm" onsubmit="return false;">
+<input type="date" id="sdate" required><br>
+<input type="text" id="sreason" placeholder="Reason" required><br>
+<input type="number" id="samount" placeholder="Amount" required><br>
+<button type="button" onclick="addSaving()">Add Savings</button>
+</form>
+
+<h3>Daily Totals - Expense: <span id="dailyExpense">0</span> | Saving: <span id="dailySaving">0</span></h3>
+
+<label for="monthSelect">Select Month:</label>
+<select id="monthSelect" onchange="showMonthSummary()">
+<option value="">All Months</option>
+<option value="01">January</option>
+<option value="02">February</option>
+<option value="03">March</option>
+<option value="04">April</option>
+<option value="05">May</option>
+<option value="06">June</option>
+<option value="07">July</option>
+<option value="08">August</option>
+<option value="09">September</option>
+<option value="10">October</option>
+<option value="11">November</option>
+<option value="12">December</option>
+</select>
+
+<h3>Month Totals - Expense: <span id="monthExpense">0</span> | Saving: <span id="monthSaving">0</span></h3>
+
+<label for="yearSelect">Select Year:</label>
+<select id="yearSelect" onchange="showYearSummary()">
+<option value="">All Years</option>
+<option value="2026">2026</option>
+<option value="2025">2025</option>
+<option value="2024">2024</option>
+</select>
+
+<h3>Year Totals - Expense: <span id="yearExpense">0</span> | Saving: <span id="yearSaving">0</span></h3>
+
+<h2>All Records</h2>
+<table id="recordTable">
+<tr>
+<th>Date</th>
+<th>Type</th>
+<th>Reason</th>
+<th>Amount</th>
+<th>Action</th>
+</tr>
+</table>
+
+<script>
+// Records from localStorage
+let records = JSON.parse(localStorage.getItem("records")) || [];
+let table = document.getElementById("recordTable");
+
+// UPDATE TABLE
+function updateTable(filterYear="", filterMonth="") {
+    table.innerHTML = `<tr>
+    <th>Date</th><th>Type</th><th>Reason</th><th>Amount</th><th>Action</th></tr>`;
+    records.forEach((r,index)=>{
+        if(filterYear && !r.date.startsWith(filterYear)) return;
+        if(filterMonth && r.date.slice(5,7)!=filterMonth) return;
+        let row = table.insertRow();
+        row.insertCell(0).innerHTML = r.date;
+        row.insertCell(1).innerHTML = r.type;
+        row.insertCell(2).innerHTML = r.reason;
+        row.insertCell(3).innerHTML = r.amount;
+        row.insertCell(4).innerHTML = `<button onclick="deleteRecord(${index})">Delete</button>`;
+    });
+}
+
+// ADD EXPENSE
+function addExpense() {
+    let date = document.getElementById("edate").value;
+    let reason = document.getElementById("ereason").value;
+    let amount = Number(document.getElementById("eamount").value);
+    if(!date||!reason||!amount) return alert("Fill all fields");
+    records.push({date:date,type:"Expense",reason:reason,amount:amount});
+    localStorage.setItem("records", JSON.stringify(records));
+    updateTable();
+    updateDailyTotal();
+    showMonthSummary();
+    showYearSummary();
+    document.getElementById("expenseForm").reset();
+}
+
+// ADD SAVING
+function addSaving() {
+    let date = document.getElementById("sdate").value;
+    let reason = document.getElementById("sreason").value;
+    let amount = Number(document.getElementById("samount").value);
+    if(!date||!reason||!amount) return alert("Fill all fields");
+    records.push({date:date,type:"Saving",reason:reason,amount:amount});
+    localStorage.setItem("records", JSON.stringify(records));
+    updateTable();
+    updateDailyTotal();
+    showMonthSummary();
+    showYearSummary();
+    document.getElementById("savingForm").reset();
+}
+
+// DELETE RECORD
+function deleteRecord(index){
+    records.splice(index,1);
+    localStorage.setItem("records", JSON.stringify(records));
+    updateTable(document.getElementById("yearSelect").value, document.getElementById("monthSelect").value);
+    updateDailyTotal();
+    showMonthSummary();
+    showYearSummary();
+}
+
+// CLEAR ALL DATA
+function clearAllData(){
+    if(confirm("Clear ALL records?")){
+        records=[];
+        localStorage.removeItem("records");
+        updateTable();
+        updateDailyTotal();
+        showMonthSummary();
+        showYearSummary();
+    }
+}
+
+// DAILY TOTALS
+function updateDailyTotal(){
+    let today = new Date().toISOString().slice(0,10);
+    let dailyExp=0,dailySav=0;
+    records.forEach(r=>{
+        if(r.date==today){
+            if(r.type=="Expense") dailyExp+=Number(r.amount);
+            if(r.type=="Saving") dailySav+=Number(r.amount);
+        }
+    });
+    document.getElementById("dailyExpense").innerHTML=dailyExp;
+    document.getElementById("dailySaving").innerHTML=dailySav;
+}
+
+// MONTH TOTALS
+function showMonthSummary(){
+    let month=document.getElementById("monthSelect").value;
+    let monthExp=0,monthSav=0;
+    records.forEach(r=>{
+        if(month && r.date.slice(5,7)==month){
+            if(r.type=="Expense") monthExp+=Number(r.amount);
+            if(r.type=="Saving") monthSav+=Number(r.amount);
+        }
+    });
+    document.getElementById("monthExpense").innerHTML=monthExp;
+    document.getElementById("monthSaving").innerHTML=monthSav;
+    updateTable(document.getElementById("yearSelect").value, month);
+}
+
+// YEAR TOTALS
+function showYearSummary(){
+    let year=document.getElementById("yearSelect").value;
+    let yExp=0,ySav=0;
+    records.forEach(r=>{
+        if(!year||r.date.startsWith(year)){
+            if(r.type=="Expense") yExp+=Number(r.amount);
+            if(r.type=="Saving") ySav+=Number(r.amount);
+        }
+    });
+    document.getElementById("yearExpense").innerHTML=yExp;
+    document.getElementById("yearSaving").innerHTML=ySav;
+    updateTable(year, document.getElementById("monthSelect").value);
+}
+
+// INITIAL LOAD
+updateTable();
+updateDailyTotal();
+showMonthSummary();
+showYearSummary();
+</script>
+
+</body>
+</html>
